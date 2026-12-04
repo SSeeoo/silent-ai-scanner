@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#090b0f"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#12161f" stroke="#252d3d" stroke-width="10"/>
+  <!-- 스캐너 뷰파인더 코너 -->
+  <path d="M126 196 V146 Q126 126 146 126 H196" fill="none" stroke="#38bdf8" stroke-width="22" stroke-linecap="round"/>
+  <path d="M316 126 H366 Q386 126 386 146 V196" fill="none" stroke="#38bdf8" stroke-width="22" stroke-linecap="round"/>
+  <path d="M126 316 V366 Q126 386 146 386 H196" fill="none" stroke="#38bdf8" stroke-width="22" stroke-linecap="round"/>
+  <path d="M316 386 H366 Q386 386 386 366 V316" fill="none" stroke="#38bdf8" stroke-width="22" stroke-linecap="round"/>
+  <!-- 중앙 스캔 라인 & 렌즈 포인트 -->
+  <line x1="146" y1="256" x2="366" y2="256" stroke="#3b82f6" stroke-width="12" stroke-linecap="round" opacity="0.9"/>
+  <circle cx="256" cy="256" r="34" fill="#3b82f6" opacity="0.22"/>
+  <circle cx="256" cy="256" r="14" fill="#60a5fa"/>
+</svg>
