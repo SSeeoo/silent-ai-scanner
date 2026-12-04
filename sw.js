@@ -2,7 +2,7 @@
 // - HTML 문서(index.html): Network-First (배포 업데이트 즉시 반영, 오프라인 시 캐시 폴백)
 // - 아이콘·KaTeX CDN: Stale-While-Revalidate (초고속 로딩)
 // - Gemini API: 절대 캐시하지 않고 네트워크 직통
-const CACHE_NAME = 'silent-ai-scanner-v3';
+const CACHE_NAME = 'silent-ai-scanner-v4';
 const APP_SHELL = [
   './',
   './index.html',

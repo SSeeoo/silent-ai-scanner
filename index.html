@@ -181,9 +181,17 @@
   video {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     transform-origin: center center;
     display: block;
+  }
+  /* 실제 촬영되는 프레임 경계 표시선 (보이는 영역 = 실제 전송 영역) */
+  #frameGuide {
+    position: absolute;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    pointer-events: none;
+    z-index: 4;
+    display: none;
   }
 
   /* 독서실용 저자극 무음 플래시 */
@@ -296,28 +304,28 @@
     max-width: 320px;
   }
 
-  /* 카메라 상/하단 플로팅 HUD */
+  /* 카메라 상/하단 플로팅 HUD (초슬림화하여 지문 가림 최소화) */
   .cam-top-hud {
     position: absolute;
-    top: 6px;
-    left: 8px;
-    right: 8px;
+    top: 3px;
+    left: 6px;
+    right: 6px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     pointer-events: none;
     z-index: 6;
-    gap: 6px;
+    gap: 4px;
   }
   #status {
-    background: rgba(9, 11, 15, 0.78);
+    background: rgba(9, 11, 15, 0.72);
     backdrop-filter: blur(4px);
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 11.5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
     color: #93c5fd;
     border: 1px solid rgba(255,255,255,0.08);
-    max-width: 78%;
+    max-width: 72%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -326,19 +334,19 @@
   #status.ok { color: #86efac; }
   .cam-top-actions { display: flex; gap: 4px; pointer-events: auto; }
   .hud-btn {
-    background: rgba(9, 11, 15, 0.78);
+    background: rgba(9, 11, 15, 0.74);
     border: 1px solid rgba(255,255,255,0.14);
     color: #e2e8f0;
-    font-size: 11px;
-    padding: 4px 7px;
-    border-radius: 6px;
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
   }
 
   .cam-bottom-hud {
     position: absolute;
-    bottom: 6px;
-    left: 8px;
-    right: 8px;
+    bottom: 3px;
+    left: 6px;
+    right: 6px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -349,14 +357,14 @@
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: 5px;
-    background: rgba(9, 11, 15, 0.78);
+    gap: 4px;
+    background: rgba(9, 11, 15, 0.74);
     backdrop-filter: blur(4px);
     border: 1px solid rgba(255,255,255,0.12);
     border-radius: 999px;
-    padding: 3px 8px;
+    padding: 1px 7px;
     flex: 1;
-    max-width: 240px;
+    max-width: 210px;
   }
   .zoom-pill button {
     border: 0;
@@ -408,25 +416,41 @@
   .out-toolbar {
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
+    gap: 4px;
+    padding: 3px 8px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--sub);
+    flex-shrink: 0;
   }
   #metaBadge {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--sub);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 정답 상단 고정 배너 (스크롤해도 절대 가려지지 않음) */
+  #answerPin {
+    display: none;
+    flex-shrink: 0;
+    padding: 10px 14px;
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.28), rgba(59, 130, 246, 0.12));
+    border-bottom: 2px solid var(--accent);
+    color: #ffffff;
+    font-size: clamp(20px, 3.2vw, 28px);
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    word-break: break-word;
+  }
+  #answerPin.show { display: block; }
   .out-wrap {
     flex: 1;
-    padding: 14px 16px 28px;
+    padding: 10px 14px 20px;
     overflow-y: auto;
-    line-height: 1.7;
+    line-height: 1.58;
     font-size: var(--out-font);
     word-break: break-word;
     -webkit-overflow-scrolling: touch;
@@ -434,16 +458,7 @@
 
   /* 마크다운 & 수식 스타일 */
   .md-body > *:first-child { margin-top: 0; }
-  .md-body p { margin: 0.45em 0; }
-  .md-body p:first-child {
-    font-size: 1.08em;
-    color: #ffffff;
-    background: rgba(59, 130, 246, 0.11);
-    border-left: 3px solid var(--accent);
-    padding: 8px 11px;
-    border-radius: 0 8px 8px 0;
-    margin-bottom: 0.75em;
-  }
+  .md-body p { margin: 0.4em 0; }
   .md-body h1, .md-body h2, .md-body h3 {
     margin: 0.8em 0 0.35em;
     color: #f8fafc;
@@ -535,16 +550,21 @@
     #model { max-width: 112px; }
   }
 
-  /* 가로 모드 / 태블릿·데스크톱 반응형 */
-  @media (min-width: 760px) and (orientation: landscape) {
+  /* 가로 모드 / 태블릿·데스크톱 반응형 (모바일 가로 560px 이상 모두 지원) */
+  @media (min-width: 560px) and (orientation: landscape) {
+    header { padding: 4px 7px; gap: 5px; }
+    header button, header select { padding: 4px 8px; font-size: 12px; }
     main { flex-direction: row; }
     .cam-wrap {
-      width: 43%;
+      width: 58%;
       height: 100%;
+      min-height: 0;
       border-bottom: 0;
       border-right: 1px solid var(--border);
     }
     main.cam-mini .cam-wrap { width: 220px; height: 100%; }
+    #answerPin { padding: 8px 12px; font-size: clamp(19px, 2.8vw, 26px); }
+    .out-wrap { padding: 8px 12px 14px; font-size: calc(var(--out-font) - 1px); }
   }
 </style>
 </head>
@@ -565,6 +585,7 @@
       크롭 <span class="kbd">C</span>
     </button>
     <button id="wakeBtn" title="독서실 거치 중 화면 꺼짐 방지">켜짐</button>
+    <button id="fsBtn" title="브라우저 주소창 숨기기 전체화면 전환">전체</button>
     <div class="spacer"></div>
     <button id="settingsBtn" title="API 키 · 프롬프트 · 카메라 설정 (S)">설정</button>
   </header>
@@ -582,15 +603,15 @@
 
     <div class="setting-row">
       <span class="setting-label">프롬프트</span>
-      <input id="prompt" type="text" value="정답을 맨 첫 줄에 먼저 적고, 핵심 풀이만 3줄 이내로 간결하게 알려줘. 수식은 LaTeX($...$)로 표기해줘." />
+      <input id="prompt" type="text" value="맨 첫 줄에 정답만 명확히 적고(예: 정답: 4번), 그 아래 줄에 핵심 이유만 1~2줄로 아주 짧게 적어줘. 수식은 $...$로 표기해줘." />
     </div>
     <div class="setting-row">
       <span class="setting-label">빠른 지시</span>
       <div class="preset-chips">
-        <button class="chip" type="button" data-prompt="정답을 맨 첫 줄에 먼저 적고, 핵심 풀이만 3줄 이내로 간결하게 알려줘. 수식은 LaTeX($...$)로 표기해줘.">객관식 초고속</button>
+        <button class="chip" type="button" data-prompt="맨 첫 줄에 정답만 명확히 적고(예: 정답: 4번), 그 아래 줄에 핵심 이유만 1~2줄로 아주 짧게 적어줘. 수식은 $...$로 표기해줘.">정답+1줄 요약 (권장)</button>
+        <button class="chip" type="button" data-prompt="정답 번호 또는 최종 답만 딱 한 줄로 적어줘. 이유와 풀이는 쓰지 마.">정답만 (초고속)</button>
         <button class="chip" type="button" data-prompt="맨 첫 줄에 최종 답을 쓰고, 단계별 풀이를 수식($...$, $$...$$)으로 깔끔하게 정리해줘.">수학·수식 풀이</button>
         <button class="chip" type="button" data-prompt="핵심 결론을 첫 줄에 요약하고, 본문을 자연스러운 한국어로 번역해줘.">영어 번역·요약</button>
-        <button class="chip" type="button" data-prompt="이 화면의 문제에서 핵심 키워드와 모범 답안을 bullet 형식으로 간결하게 정리해줘.">서술형 핵심</button>
       </div>
     </div>
 
@@ -633,6 +654,7 @@
   <main id="mainEl">
     <div id="camWrap" class="cam-wrap">
       <video id="video" autoplay playsinline muted></video>
+      <div id="frameGuide"></div>
       <div id="camFallback">
         <div id="camFallbackMsg">카메라를 시작하려면 아래 버튼을 눌러주세요.</div>
         <button id="camRetryBtn" type="button" class="primary">카메라 시작 / 다시 연결</button>
@@ -688,6 +710,7 @@
         <button id="copyBtn" class="ghost" type="button" title="답변 복사 (Y)">복사</button>
         <button id="clearBtn" class="ghost" type="button" title="중단 및 비우기 (Esc)">비우기</button>
       </div>
+      <div id="answerPin" aria-live="polite"></div>
       <div id="output" class="out-wrap">
         <div class="empty-hint">
           <strong>100% 무음 원키 AI 스캐너 준비 완료</strong><br />
@@ -740,7 +763,9 @@
     main: document.getElementById('mainEl'),
     camWrap: document.getElementById('camWrap'),
     video: document.getElementById('video'),
+    frameGuide: document.getElementById('frameGuide'),
     canvas: document.getElementById('canvas'),
+    answerPin: document.getElementById('answerPin'),
     output: document.getElementById('output'),
     status: document.getElementById('status'),
     flash: document.getElementById('flash'),
@@ -764,6 +789,7 @@
     resendBtn: document.getElementById('resendBtn'),
     cropToggleBtn: document.getElementById('cropToggleBtn'),
     wakeBtn: document.getElementById('wakeBtn'),
+    fsBtn: document.getElementById('fsBtn'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsDrawer: document.getElementById('settingsDrawer'),
     focusBtn: document.getElementById('focusBtn'),
@@ -839,7 +865,16 @@
     }
 
     el.apiKey.value = localStorage.getItem('quick_ai_key') || '';
-    el.prompt.value = localStorage.getItem('quick_ai_prompt') || el.prompt.value;
+    const savedPrompt = localStorage.getItem('quick_ai_prompt');
+    const oldDefaultPrompts = [
+      '정답을 맨 첫 줄에 먼저 적고, 핵심 풀이만 3줄 이내로 간결하게 알려줘.',
+      '정답을 맨 첫 줄에 먼저 적고, 핵심 풀이만 3줄 이내로 간결하게 알려줘. 수식은 LaTeX($...$)로 표기해줘.'
+    ];
+    if (savedPrompt && !oldDefaultPrompts.includes(savedPrompt)) {
+      el.prompt.value = savedPrompt;
+    } else {
+      localStorage.setItem('quick_ai_prompt', el.prompt.value);
+    }
     const savedPreset = localStorage.getItem('quick_ai_preset');
     if (savedPreset && MODEL_PRESETS[savedPreset]) {
       el.model.value = savedPreset;
@@ -879,7 +914,7 @@
     const open = typeof force === 'boolean' ? force : !el.settingsDrawer.classList.contains('open');
     el.settingsDrawer.classList.toggle('open', open);
     el.settingsBtn.classList.toggle('active', open);
-    requestAnimationFrame(renderCropOverlay);
+    requestAnimationFrame(() => { renderCropOverlay(); renderFrameGuide(); });
   }
 
   // === Wake Lock (독서실 거치 중 화면 꺼짐 방지) ===
@@ -1067,8 +1102,11 @@
     await populateCameraList(deviceId || trackSettings.deviceId || '');
     if (state.wakeLockWanted) requestWakeLock();
 
-    setStatus('준비 완료 (Space로 무음 캡처)', 'ok');
-    requestAnimationFrame(renderCropOverlay);
+    setStatus('준비 완료 (보이는 프레임 전체 전송)', 'ok');
+    requestAnimationFrame(() => {
+      renderCropOverlay();
+      renderFrameGuide();
+    });
     return true;
   }
 
@@ -1118,6 +1156,7 @@
       const modeTag = state.hwZoomSupported ? '광학' : '디지털';
       setStatus(`줌 ${state.zoom.toFixed(1)}x (${modeTag})`);
     }
+    renderFrameGuide();
   }
 
   async function triggerFocus(clientX, clientY) {
@@ -1165,10 +1204,35 @@
   }
 
   // === 문제 영역 크롭 박스 (터치·마우스 통합 Pointer Events) ===
+  function renderFrameGuide() {
+    const vw = el.video.videoWidth;
+    const vh = el.video.videoHeight;
+    const cw = el.camWrap.clientWidth;
+    const ch = el.camWrap.clientHeight;
+    if (!vw || !vh || !cw || !ch || state.cropEnabled) {
+      el.frameGuide.style.display = 'none';
+      return;
+    }
+    const digitalZoom = state.hwZoomSupported ? 1 : state.zoom;
+    const scale = Math.min(cw / vw, ch / vh) * digitalZoom;
+    const dispW = vw * scale;
+    const dispH = vh * scale;
+    const left = Math.max(0, (cw - dispW) / 2);
+    const top = Math.max(0, (ch - dispH) / 2);
+    const width = Math.min(cw, dispW);
+    const height = Math.min(ch, dispH);
+    el.frameGuide.style.display = 'block';
+    el.frameGuide.style.left = `${Math.round(left)}px`;
+    el.frameGuide.style.top = `${Math.round(top)}px`;
+    el.frameGuide.style.width = `${Math.round(width)}px`;
+    el.frameGuide.style.height = `${Math.round(height)}px`;
+  }
+
   function updateCropUI() {
     el.cropLayer.classList.toggle('active', state.cropEnabled);
     el.cropToggleBtn.classList.toggle('active', state.cropEnabled);
     renderCropOverlay();
+    renderFrameGuide();
   }
 
   function renderCropOverlay() {
@@ -1270,9 +1334,16 @@
     });
   })();
 
-  window.addEventListener('resize', () => requestAnimationFrame(renderCropOverlay));
+  window.addEventListener('resize', () => requestAnimationFrame(() => {
+    renderCropOverlay();
+    renderFrameGuide();
+  }));
+  window.addEventListener('orientationchange', () => setTimeout(() => {
+    renderCropOverlay();
+    renderFrameGuide();
+  }, 220));
 
-  // === 정밀 좌표 매핑 캡처 (object-fit: cover + 디지털 줌 + 크롭 완벽 보정) ===
+  // === 정밀 좌표 매핑 캡처 (object-fit: contain 100% 전체 화각 + 디지털 줌 + 크롭 보정) ===
   function captureFrameJPEG() {
     const vw = el.video.videoWidth;
     const vh = el.video.videoHeight;
@@ -1282,10 +1353,10 @@
     const ch = el.camWrap.clientHeight || vh;
     const digitalZoom = state.hwZoomSupported ? 1 : state.zoom;
 
-    // object-fit: cover + CSS scale(digitalZoom)에 의해 화면에 보이는 실제 비디오 좌표 계산
-    const coverScale = Math.max(cw / vw, ch / vh) * digitalZoom;
-    const dispW = vw * coverScale;
-    const dispH = vh * coverScale;
+    // object-fit: contain + CSS scale(digitalZoom)에 의해 화면에 보이는 실제 비디오 좌표 계산
+    const containScale = Math.min(cw / vw, ch / vh) * digitalZoom;
+    const dispW = vw * containScale;
+    const dispH = vh * containScale;
     const offsetX = (cw - dispW) / 2;
     const offsetY = (ch - dispH) / 2;
 
@@ -1295,16 +1366,16 @@
       const by = state.cropRect.y * ch;
       const bw = state.cropRect.w * cw;
       const bh = state.cropRect.h * ch;
-      sx = (bx - offsetX) / coverScale;
-      sy = (by - offsetY) / coverScale;
-      sw = bw / coverScale;
-      sh = bh / coverScale;
+      sx = (bx - offsetX) / containScale;
+      sy = (by - offsetY) / containScale;
+      sw = bw / containScale;
+      sh = bh / containScale;
     } else if (digitalZoom > 1) {
       // 크롭 OFF + 디지털 줌 ON일 때는 현재 화면에 보이는 영역 그대로 캡처
-      sx = (0 - offsetX) / coverScale;
-      sy = (0 - offsetY) / coverScale;
-      sw = cw / coverScale;
-      sh = ch / coverScale;
+      sx = (0 - offsetX) / containScale;
+      sy = (0 - offsetY) / containScale;
+      sw = cw / containScale;
+      sh = ch / containScale;
     }
 
     // 원본 비디오 범위로 안전 클램핑
@@ -1440,14 +1511,10 @@
     return `<div class="md-body">${html}</div>`;
   }
 
-  function paintOutput(text, streaming = false) {
-    const nearBottom = (el.output.scrollHeight - el.output.scrollTop - el.output.clientHeight) < 60;
-    el.output.innerHTML = renderMarkdownToHtml(text, streaming);
-
-    // KaTeX 로드 완료 시 자동 수식 렌더링
+  function runKaTeXOn(targetEl) {
     if (typeof window.renderMathInElement === 'function') {
       try {
-        window.renderMathInElement(el.output, {
+        window.renderMathInElement(targetEl, {
           delimiters: [
             { left: '$$', right: '$$', display: true },
             { left: '\\[', right: '\\]', display: true },
@@ -1459,10 +1526,35 @@
         });
       } catch (_) {}
     }
+  }
 
-    if (streaming && nearBottom) {
-      el.output.scrollTop = el.output.scrollHeight;
+  function paintOutput(text, streaming = false) {
+    const clean = (text || '').replace(/\r\n/g, '\n');
+    const lines = clean.split('\n');
+    // 첫 번째 비어 있지 않은 줄은 상단 정답 고정 배너에 크게 표시 (절대 스크롤로 가려지지 않음)
+    const firstIdx = lines.findIndex(l => l.trim().length > 0);
+    if (firstIdx !== -1) {
+      const rawAns = lines[firstIdx].trim().replace(/^#{1,3}\s+/, '').replace(/\*\*/g, '');
+      const restText = lines.slice(firstIdx + 1).join('\n').trim();
+      el.answerPin.innerHTML = escapeHtml(rawAns) + (streaming && !restText ? '<span class="stream-cursor"></span>' : '');
+      el.answerPin.classList.add('show');
+      runKaTeXOn(el.answerPin);
+
+      if (restText) {
+        el.output.innerHTML = renderMarkdownToHtml(restText, streaming);
+        runKaTeXOn(el.output);
+      } else {
+        el.output.innerHTML = streaming ? '<div class="empty-hint">핵심 이유 정리 중...</div>' : '';
+      }
+    } else {
+      el.answerPin.classList.remove('show');
+      el.answerPin.innerHTML = '';
+      el.output.innerHTML = renderMarkdownToHtml(clean, streaming);
+      runKaTeXOn(el.output);
     }
+
+    // 상단 정답 및 첫 풀이가 잘리지 않도록 항상 위쪽 기준 유지
+    el.output.scrollTop = 0;
   }
 
   // 스트리밍 중 프레임 저하 방지용 스로틀 렌더링 (75ms 간격)
@@ -1569,6 +1661,8 @@
     setStatus(`전송 중 (${cropTag}${captureData.kb}KB · ${cfg.id})...`);
     el.metaBadge.textContent = `${cfg.label} · ${captureData.width}x${captureData.height} (${captureData.kb}KB)`;
     state.isStreaming = true;
+    el.answerPin.classList.remove('show');
+    el.answerPin.innerHTML = '';
     el.output.innerHTML = '<div class="empty-hint">응답 대기 중...<span class="stream-cursor"></span></div>';
 
     // 1차 시도: 최신 v1beta thinkingConfig + mediaResolution 적용
@@ -1832,11 +1926,30 @@
   });
 
   el.focusBtn.addEventListener('click', () => { el.focusBtn.blur(); triggerFocus(); });
+  el.fsBtn.addEventListener('click', async () => {
+    el.fsBtn.blur();
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (_) {
+      setStatus('브라우저 메뉴(⋮) → 홈 화면에 추가로 전체화면 사용 가능');
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = Boolean(document.fullscreenElement);
+    el.fsBtn.textContent = on ? '축소창' : '전체';
+    el.fsBtn.classList.toggle('active', on);
+    setTimeout(() => { renderCropOverlay(); renderFrameGuide(); }, 180);
+  });
+
   el.miniCamBtn.addEventListener('click', () => {
     el.miniCamBtn.blur();
     const mini = el.main.classList.toggle('cam-mini');
     el.miniCamBtn.textContent = mini ? '복원' : '축소';
-    setTimeout(renderCropOverlay, 180);
+    setTimeout(() => { renderCropOverlay(); renderFrameGuide(); }, 180);
   });
 
   // 줌 컨트롤
@@ -1870,7 +1983,8 @@
   el.fontUpBtn.addEventListener('click', () => { el.fontUpBtn.blur(); changeFontSize(1); });
 
   async function copyCurrentOutput() {
-    const cur = state.history[state.historyIdx]?.text || el.output.innerText.trim();
+    const cur = state.history[state.historyIdx]?.text
+      || [el.answerPin.innerText.trim(), el.output.innerText.trim()].filter(Boolean).join('\n\n');
     if (!cur) return;
     try {
       await navigator.clipboard.writeText(cur);
@@ -1885,6 +1999,8 @@
     if (state.currentAbort) state.currentAbort.abort();
     state.isStreaming = false;
     clearTimeout(state.renderTimer);
+    el.answerPin.classList.remove('show');
+    el.answerPin.innerHTML = '';
     el.output.innerHTML = '<div class="empty-hint">초기화됨 — <span class="kbd">Space</span>로 즉시 무음 캡처</div>';
     setStatus('초기화됨 (Space로 캡처)');
   }
@@ -1977,6 +2093,7 @@
     });
   }
 
+  el.video.addEventListener('resize', () => { renderFrameGuide(); renderCropOverlay(); });
   // === 시작 ===
   loadSettings();
   initCamera();
