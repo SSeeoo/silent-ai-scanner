@@ -274,6 +274,28 @@
   .crop-handle.se { bottom: -8px; right: -8px; cursor: nwse-resize; }
   .crop-handle.se::after { bottom: 6px; right: 6px; border-left: 0; border-top: 0; }
 
+  /* 카메라 미준비/오류 시 중앙 재연결 오버레이 */
+  #camFallback {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    background: rgba(9, 11, 15, 0.86);
+    z-index: 6;
+  }
+  #camFallback.show { display: flex; }
+  #camFallbackMsg {
+    font-size: 12.5px;
+    color: #fca5a5;
+    line-height: 1.5;
+    max-width: 320px;
+  }
+
   /* 카메라 상/하단 플로팅 HUD */
   .cam-top-hud {
     position: absolute;
@@ -550,9 +572,11 @@
   <section id="settingsDrawer" aria-label="설정 패널">
     <div class="setting-row">
       <span class="setting-label">API 키</span>
-      <input id="apiKey" type="password" placeholder="Gemini API Key 입력 (로컬 저장)" autocomplete="off" />
+      <input id="apiKey" type="password" placeholder="Gemini API Key 입력 (기기 자동 저장)" autocomplete="off" />
       <button id="toggleKeyVisBtn" type="button">보기</button>
+      <button id="saveKeyBtn" type="button" class="primary">저장</button>
       <button id="testApiBtn" type="button">연결 테스트</button>
+      <button id="copyMagicLinkBtn" type="button" title="PC에서 모바일로 키를 편하게 옮길 수 있는 1회용 링크 복사">모바일 링크 복사</button>
     </div>
     <div id="apiTestResult"></div>
 
@@ -609,6 +633,10 @@
   <main id="mainEl">
     <div id="camWrap" class="cam-wrap">
       <video id="video" autoplay playsinline muted></video>
+      <div id="camFallback">
+        <div id="camFallbackMsg">카메라를 시작하려면 아래 버튼을 눌러주세요.</div>
+        <button id="camRetryBtn" type="button" class="primary">카메라 시작 / 다시 연결</button>
+      </div>
       <div id="focusRing"></div>
       <div id="flash"></div>
 
@@ -719,8 +747,13 @@
     focusRing: document.getElementById('focusRing'),
     apiKey: document.getElementById('apiKey'),
     toggleKeyVisBtn: document.getElementById('toggleKeyVisBtn'),
+    saveKeyBtn: document.getElementById('saveKeyBtn'),
     testApiBtn: document.getElementById('testApiBtn'),
+    copyMagicLinkBtn: document.getElementById('copyMagicLinkBtn'),
     apiTestResult: document.getElementById('apiTestResult'),
+    camFallback: document.getElementById('camFallback'),
+    camFallbackMsg: document.getElementById('camFallbackMsg'),
+    camRetryBtn: document.getElementById('camRetryBtn'),
     model: document.getElementById('model'),
     customModel: document.getElementById('customModel'),
     prompt: document.getElementById('prompt'),
@@ -792,6 +825,19 @@
   }
 
   function loadSettings() {
+    // URL 해시(#k=...)로 전달된 1회용 API 키 자동 수신 후 주소창에서 즉시 제거
+    if (location.hash && location.hash.startsWith('#k=')) {
+      try {
+        const importedKey = decodeURIComponent(location.hash.slice(3)).trim();
+        if (importedKey) {
+          localStorage.setItem('quick_ai_key', importedKey);
+          history.replaceState(null, '', location.pathname + location.search);
+          el.apiTestResult.style.color = '#86efac';
+          el.apiTestResult.textContent = '링크에서 API 키를 이 기기에 자동 저장했습니다.';
+        }
+      } catch (_) {}
+    }
+
     el.apiKey.value = localStorage.getItem('quick_ai_key') || '';
     el.prompt.value = localStorage.getItem('quick_ai_prompt') || el.prompt.value;
     const savedPreset = localStorage.getItem('quick_ai_preset');
@@ -872,14 +918,47 @@
     updateWakeBtnUI();
   }
 
-  // 백그라운드 복귀 시 Wake Lock 자동 재획득
+  // 백그라운드(다른 앱 이동 등) 복귀 시 Wake Lock 및 끊긴 카메라 자동 재연결
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.wakeLockWanted) {
-      requestWakeLock();
+    if (document.visibilityState === 'visible') {
+      if (state.wakeLockWanted) requestWakeLock();
+      const dead = !state.stream || !state.videoTrack || state.videoTrack.readyState !== 'live' || !el.video.videoWidth;
+      if (dead) initCamera(el.cameraSelect.value || '');
     }
   });
 
-  // === 카메라 초기화 · 렌즈 전환 · 줌 · 탭 초점 ===
+  // === 카메라 초기화 · 3단계 폴백 · 자동 복구 · 렌즈 전환 · 줌 · 탭 초점 ===
+  function showCamFallback(msg) {
+    el.camFallbackMsg.textContent = msg;
+    el.camFallback.classList.add('show');
+  }
+  function hideCamFallback() {
+    el.camFallback.classList.remove('show');
+  }
+
+  function waitForVideoReady(timeoutMs = 3500) {
+    return new Promise((resolve) => {
+      if (el.video.videoWidth > 0 && el.video.videoHeight > 0) return resolve(true);
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        el.video.removeEventListener('loadedmetadata', check);
+        el.video.removeEventListener('playing', check);
+        el.video.removeEventListener('resize', check);
+        resolve(ok);
+      };
+      const check = () => {
+        if (el.video.videoWidth > 0 && el.video.videoHeight > 0) finish(true);
+      };
+      el.video.addEventListener('loadedmetadata', check);
+      el.video.addEventListener('playing', check);
+      el.video.addEventListener('resize', check);
+      const timer = setTimeout(() => finish(el.video.videoWidth > 0), timeoutMs);
+    });
+  }
+
   async function populateCameraList(activeDeviceId) {
     if (!navigator.mediaDevices?.enumerateDevices) return;
     try {
@@ -898,43 +977,99 @@
   }
 
   async function initCamera(deviceId = '') {
-    try {
-      if (state.stream) {
-        state.stream.getTracks().forEach(t => t.stop());
-        state.stream = null;
-      }
-      const videoConstraints = {
-        width: { ideal: 1920 },
-        height: { ideal: 1080 }
-      };
-      if (deviceId) {
-        videoConstraints.deviceId = { exact: deviceId };
-      } else {
-        videoConstraints.facingMode = { ideal: 'environment' };
-      }
-
-      // 완전 무음 보장을 위해 audio: false 고정
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
-        audio: false
-      });
-
-      state.stream = stream;
-      state.videoTrack = stream.getVideoTracks()[0] || null;
-      el.video.srcObject = stream;
-      await el.video.play().catch(() => {});
-
-      setupZoomCapabilities();
-      const trackSettings = state.videoTrack?.getSettings?.() || {};
-      await populateCameraList(deviceId || trackSettings.deviceId || '');
-      if (state.wakeLockWanted) requestWakeLock();
-
-      setStatus('준비 완료 (Space로 무음 캡처)', 'ok');
-      requestAnimationFrame(renderCropOverlay);
-    } catch (err) {
-      setStatus('카메라 오류: HTTPS 또는 localhost에서 권한을 허용하세요.', 'err');
-      el.metaBadge.textContent = err?.name || 'CameraError';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const msg = '이 브라우저에서는 카메라 API가 차단되었습니다. 카카오톡 등 인앱 브라우저라면 우측 상단(⋮) → Chrome/Brave로 열어주세요.';
+      setStatus('카메라 미지원 브라우저', 'err');
+      showCamFallback(msg);
+      return false;
     }
+
+    setStatus('카메라 연결 중...');
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+      state.videoTrack = null;
+    }
+
+    // 모바일 기기별 호환성을 위한 단계적 제약 폴백
+    const attempts = deviceId
+      ? [
+          { video: { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+          { video: { deviceId: { exact: deviceId } }, audio: false },
+          { video: { facingMode: 'environment' }, audio: false },
+          { video: true, audio: false }
+        ]
+      : [
+          { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+          { video: { facingMode: 'environment' }, audio: false },
+          { video: true, audio: false }
+        ];
+
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (err) {
+        lastErr = err;
+        // 사용자가 권한을 명시적으로 거부한 경우 즉시 중단
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) break;
+      }
+    }
+
+    if (!stream) {
+      const name = lastErr?.name || 'CameraError';
+      let msg = `카메라 연결 실패 (${name})`;
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        msg = '카메라 권한이 거부되었습니다. 주소창 왼쪽 자물쇠/권한 아이콘에서 카메라를 "허용"으로 바꾼 뒤 아래 버튼을 눌러주세요.';
+      } else if (name === 'NotReadableError') {
+        msg = '다른 앱이 카메라를 사용 중입니다. 카메라 앱을 닫고 아래 버튼을 눌러주세요.';
+      } else if (/KAKAOTALK|NAVER|Instagram|FBAN/i.test(navigator.userAgent)) {
+        msg = '인앱 브라우저에서는 카메라가 제한될 수 있습니다. Chrome 또는 Brave 앱에서 열어주세요.';
+      }
+      setStatus(`카메라 오류 (${name})`, 'err');
+      showCamFallback(msg);
+      return false;
+    }
+
+    state.stream = stream;
+    state.videoTrack = stream.getVideoTracks()[0] || null;
+    el.video.muted = true;
+    el.video.playsInline = true;
+    el.video.setAttribute('playsinline', '');
+    el.video.srcObject = stream;
+
+    // 안드로이드 OS가 백그라운드 등에서 카메라를 회수하면 재연결 버튼 표시
+    if (state.videoTrack) {
+      state.videoTrack.addEventListener('ended', () => {
+        setStatus('카메라 연결 끊김 (다시 연결 필요)', 'err');
+        showCamFallback('화면 전환 등으로 카메라가 일시 중지되었습니다. 아래 버튼을 눌러 다시 켜주세요.');
+      });
+    }
+
+    try {
+      await el.video.play();
+    } catch (_) {
+      // 일부 모바일 브라우저가 자동 재생을 막으면 터치 유도
+    }
+
+    const ready = await waitForVideoReady(3500);
+    if (!ready) {
+      setStatus('카메라 영상 대기 중 (버튼을 눌러 시작)', 'err');
+      showCamFallback('브라우저가 카메라 자동 재생을 일시 보류했습니다. 아래 "카메라 시작" 버튼을 한 번 눌러주세요.');
+      return false;
+    }
+
+    hideCamFallback();
+    setupZoomCapabilities();
+    const trackSettings = state.videoTrack?.getSettings?.() || {};
+    await populateCameraList(deviceId || trackSettings.deviceId || '');
+    if (state.wakeLockWanted) requestWakeLock();
+
+    setStatus('준비 완료 (Space로 무음 캡처)', 'ok');
+    requestAnimationFrame(renderCropOverlay);
+    return true;
   }
 
   function setupZoomCapabilities() {
@@ -1542,6 +1677,11 @@
   }
 
   async function runCaptureAndSolve() {
+    // 캡처 시점에 카메라가 꺼졌거나 준비 안 됐으면 사용자 제스처로 즉시 재연결 시도
+    if (!el.video.videoWidth || !state.videoTrack || state.videoTrack.readyState !== 'live') {
+      const ok = await initCamera(el.cameraSelect.value || '');
+      if (!ok) return;
+    }
     try {
       const cap = captureFrameJPEG();
       await solveWithCapture(cap);
@@ -1600,7 +1740,42 @@
   }
 
   // === 이벤트 바인딩 ===
-  el.apiKey.addEventListener('input', () => localStorage.setItem('quick_ai_key', el.apiKey.value.trim()));
+  function persistApiKey(showNotice = false) {
+    const val = el.apiKey.value.trim();
+    localStorage.setItem('quick_ai_key', val);
+    if (showNotice) {
+      el.apiTestResult.style.color = val ? '#86efac' : '#f59e0b';
+      el.apiTestResult.textContent = val
+        ? '이 기기 브라우저에 API 키가 저장되었습니다. (다음 접속부터 재입력 불필요)'
+        : 'API 키가 비워졌습니다.';
+      setStatus(val ? 'API 키 저장 완료' : 'API 키 비워짐', val ? 'ok' : '');
+    }
+  }
+  el.apiKey.addEventListener('input', () => persistApiKey(false));
+  el.apiKey.addEventListener('change', () => persistApiKey(true));
+  el.saveKeyBtn.addEventListener('click', () => { persistApiKey(true); el.apiKey.blur(); });
+  el.copyMagicLinkBtn.addEventListener('click', async () => {
+    const val = el.apiKey.value.trim();
+    if (!val) {
+      el.apiTestResult.style.color = '#fca5a5';
+      el.apiTestResult.textContent = '먼저 API 키를 입력해 주세요.';
+      return;
+    }
+    const url = `${location.origin}${location.pathname}#k=${encodeURIComponent(val)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      el.apiTestResult.style.color = '#86efac';
+      el.apiTestResult.textContent = '모바일 전송용 링크 복사 완료! 카톡 "나에게 보내기"로 열어 한 번만 접속하면 자동 저장됩니다. (타인 공유 금지)';
+    } catch (_) {
+      el.apiTestResult.style.color = '#fca5a5';
+      el.apiTestResult.textContent = '클립보드 복사 실패: 직접 키를 복사해 모바일에 붙여넣어 주세요.';
+    }
+  });
+  el.camRetryBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    el.camRetryBtn.blur();
+    initCamera(el.cameraSelect.value || '');
+  });
   el.prompt.addEventListener('input', () => localStorage.setItem('quick_ai_prompt', el.prompt.value));
   el.customModel.addEventListener('input', () => localStorage.setItem('quick_ai_custom_model', el.customModel.value.trim()));
   el.maxSide.addEventListener('change', () => { localStorage.setItem('quick_ai_max_side', el.maxSide.value); el.maxSide.blur(); });
@@ -1650,9 +1825,9 @@
     else await releaseWakeLock();
   });
 
-  // 카메라 탭 초점 (크롭 박스/HUD 클릭 제외)
+  // 카메라 탭 초점 (크롭 박스/HUD/폴백 버튼 클릭 제외)
   el.camWrap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#cropBox, .cam-top-actions, .zoom-pill, #thumbBtn')) return;
+    if (e.target.closest('#cropBox, .cam-top-actions, .zoom-pill, #thumbBtn, #camFallback')) return;
     triggerFocus(e.clientX, e.clientY);
   });
 
